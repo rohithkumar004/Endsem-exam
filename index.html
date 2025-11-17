@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Car Rental Management System</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      background: #f5f5f5;
+    }
+    .navbar {
+      background: #222;
+      padding: 15px;
+      color: white;
+    }
+    .navbar button {
+      float: right;
+      background: red;
+      color: #fff;
+      border: none;
+      padding: 6px 12px;
+      cursor: pointer;
+    }
+    .container {
+      padding: 20px;
+    }
+    .card {
+      background: white;
+      padding: 15px;
+      border-radius: 5px;
+      margin-bottom: 10px;
+      border: 1px solid #ccc;
+    }
+    input {
+      width: 100%;
+      padding: 8px;
+      margin-bottom: 10px;
+    }
+    button {
+      padding: 10px 20px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="navbar">
+    <span>Car Rental System</span>
+    <button onclick="logout()">Logout</button>
+  </div>
+
+  <div class="container" id="app">
+    <!-- Content loads dynamically -->
+  </div>
+
+  <script>
+    const API_BASE = "http://localhost:5000/api";
+
+    // Load login screen
+    function loadLogin() {
+      document.getElementById("app").innerHTML = `
+        <h2>Login</h2>
+        <input id="email" placeholder="Email">
+        <input id="password" placeholder="Password" type="password">
+        <button onclick="login()">Login</button>
+      `;
+    }
+
+    async function login() {
+      const email = document.getElementById("email").value;
+      const password = document.getElementById("password").value;
+
+      try {
+        const res = await fetch(API_BASE + "/auth/login", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({email, password})
+        });
+
+        const data = await res.json();
+        if (data.token) {
+          localStorage.setItem("token", data.token);
+          loadCars();
+        } else {
+          alert("Login failed");
+        }
+      } catch (e) {
+        alert("Unable to connect to server");
+      }
+    }
+
+    function logout() {
+      localStorage.removeItem("token");
+      loadLogin();
+    }
+
+    async function loadCars() {
+      const token = localStorage.getItem("token");
+      if (!token) return loadLogin();
+
+      const res = await fetch(API_BASE + "/cars", {
+        headers: { Authorization: "Bearer " + token }
+      });
+      const cars = await res.json();
+
+      let html = `<h2>Cars</h2>`;
+      cars.forEach(c => {
+        html += `
+          <div class="card">
+            <h3>${c.brand} ${c.model}</h3>
+            <p>Year: ${c.year}</p>
+            <p>Price: $${c.pricePerDay}/day</p>
+            <p>Status: ${c.available ? "Available" : "Booked"}</p>
+          </div>
+        `;
+      });
+
+      html += `<button onclick="loadBookings()">View Bookings</button>`;
+
+      document.getElementById("app").innerHTML = html;
+    }
+
+    async function loadBookings() {
+      const token = localStorage.getItem("token");
+      if (!token) return loadLogin();
+
+      const res = await fetch(API_BASE + "/bookings", {
+        headers: { Authorization: "Bearer " + token }
+      });
+      const bookings = await res.json();
+
+      let html = `<h2>Bookings</h2>`;
+      bookings.forEach(b => {
+        html += `
+          <div class="card">
+            <h3>${b.customerName}</h3>
+            <p>Email: ${b.customerEmail}</p>
+            <p>Car: ${b.carId?.name || "N/A"}</p>
+            <p>Date: ${b.startDate} → ${b.endDate}</p>
+            <strong>Total Price: $${b.totalPrice}</strong>
+          </div>
+        `;
+      });
+
+      html += `<button onclick="loadCars()">Back to Cars</button>`;
+
+      document.getElementById("app").innerHTML = html;
+    }
+
+    // Auto-load login or cars
+    if (localStorage.getItem("token")) loadCars();
+    else loadLogin();
+  </script>
+
+</body>
+</html>
